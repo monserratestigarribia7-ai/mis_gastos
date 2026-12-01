@@ -192,7 +192,8 @@ function procesarFrase(frase) {
   $('texto-voz').textContent = '"' + frase + '"';
   abrirModal({
     monto: r.monto || '', descripcion: r.descripcion, tipo: r.tipo,
-    categoria: r.categoria, fecha: r.fecha, pagado: true
+    categoria: r.categoria, fecha: r.fecha, pagado: true,
+    medio: /tarjeta/i.test(frase) ? 'Tarjeta' : 'Efectivo'
   }, 'Revisá y guardá');
   if (!r.monto) aviso('No encontré el monto, escribilo vos');
 }
@@ -230,6 +231,7 @@ function abrirModal(m, titulo, id = null) {
   $('m-fecha').value = m.fecha || iso(new Date());
   $('m-categoria').value = m.categoria || 'Otros';
   $('m-pagado').checked = !!m.pagado;
+  $('m-tarjeta').checked = m.medio === 'Tarjeta';
   $('m-borrar').classList.toggle('oculto', !id);
   $('modal').classList.remove('oculto');
 }
@@ -252,7 +254,8 @@ $('m-guardar').onclick = async () => {
     tipo: $('m-tipo').value,
     fecha: $('m-fecha').value,
     categoria: $('m-categoria').value,
-    pagado: $('m-pagado').checked
+    pagado: $('m-pagado').checked,
+    medio: $('m-tarjeta').checked ? 'Tarjeta' : 'Efectivo'
   };
   if (!fila.monto) { aviso('Falta el monto'); return; }
   const q = editandoId
@@ -278,7 +281,45 @@ $('m-borrar').onclick = async () => {
 /* =====================================================================
    5. DEUDAS
    ===================================================================== */
+// ---- Tarjeta de crédito: límite, lo que debés y disponible ----
+async function cargarTarjeta() {
+  const { data, error } = await sb.from('v_tarjeta').select('*').limit(1);
+  const caja = $('caja-tc');
+  if (error || !data || !data.length) { caja.classList.add('oculto'); return; }
+  const t = data[0];
+  const debe = Number(t.debe), disp = Number(t.limite) - debe;
+  caja.innerHTML = `
+    <b>💳 ${esc(t.nombre)}</b>
+    <div class="fila"><span>Límite</span><span>${gs(t.limite)}</span></div>
+    <div class="fila"><span>Debés</span><span class="grande">${gs(debe)}</span></div>
+    <div class="fila"><span>Disponible</span><b class="${disp < 0 ? 'negativo' : ''}">${gs(disp)}</b></div>
+    <small>Cierre el ${t.dia_cierre} · vence el ${t.dia_vence} de cada mes</small>
+    <div class="botones">
+      <button id="tc-pagar" class="btn-primario">Pagué la tarjeta</button>
+      <button id="tc-ajustar" class="btn-secundario">Igualar al banco</button>
+    </div>`;
+  caja.classList.remove('oculto');
+  $('tc-pagar').onclick = async () => {
+    const monto = leerMonto(prompt('¿Cuánto pagaste de la tarjeta? (₲)') || '');
+    if (!monto) return;
+    const { error: e } = await sb.from('tarjeta_pagos').insert({ monto });
+    if (e) { aviso('No se pudo: ' + e.message); return; }
+    aviso('Pago de tarjeta anotado ✅ ' + gs(monto));
+    cargarTarjeta();
+  };
+  $('tc-ajustar').onclick = async () => {
+    const monto = leerMonto(prompt('Escribí la "Deuda a la fecha" que dice la app de Itaú (₲)') || '');
+    if (!monto) return;
+    const { error: e } = await sb.from('tarjeta')
+      .update({ saldo_inicial: monto, saldo_desde: new Date().toISOString() }).eq('id', t.id);
+    if (e) { aviso('No se pudo: ' + e.message); return; }
+    aviso('Saldo igualado al banco ✅');
+    cargarTarjeta();
+  };
+}
+
 async function cargarDeudas() {
+  cargarTarjeta();
   const { data, error } = await sb.from('v_deudas').select('*');
   if (error) { aviso('Error: ' + error.message); return; }
   $('tot-deudas').textContent = gs(data.reduce((s, d) => s + Number(d.saldo_pendiente), 0));
