@@ -147,3 +147,10 @@ h3 { margin: 22px 0 8px; font-size: 16px; }
   background: #111827; color: #fff; padding: 12px 14px; border-radius: 10px; text-align: center;
 }
 #vista-deudas > .tarjeta { margin-bottom: 12px; }
+
+/* ---------- Tarjeta de crédito ---------- */
+.caja-tc { background: #fff; border: 2px solid var(--verde); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+.caja-tc .fila { display: flex; justify-content: space-between; font-size: 15px; }
+.caja-tc .grande { font-size: 22px; font-weight: bold; }
+.caja-tc .botones { display: flex; gap: 8px; margin-top: 6px; }
+.caja-tc .botones button { flex: 1; }
