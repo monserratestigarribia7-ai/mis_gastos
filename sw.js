@@ -1,6 +1,6 @@
 /* Service worker: guarda los archivos de la app para que abra rápido
    y funcione aunque la señal sea mala (los datos igual necesitan internet). */
-const VERSION = 'mis-gastos-v1';
+const VERSION = 'mis-gastos-v2';
 const ARCHIVOS = ['./', 'index.html', 'estilos.css', 'app.js', 'interpretar.js',
   'manifest.webmanifest', 'icons/icono-192.png', 'icons/icono-512.png'];
 

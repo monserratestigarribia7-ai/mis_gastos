@@ -291,14 +291,36 @@ async function cargarDeudas() {
       <div class="fila"><span>Termina</span><span>${mesLargo(d.ultima_cuota)}</span></div>
       ${d.notas ? `<small>${esc(d.notas)}</small>` : ''}
       ${d.proxima_cuota_id ? `<button class="btn-secundario" data-cuota="${d.proxima_cuota_id}"
+          data-vence="${d.proximo_vencimiento}"
           data-texto="${esc(d.entidad)} cuota ${d.proxima_cuota_numero} por ${gs(d.proxima_cuota)}">Pagar cuota ${d.proxima_cuota_numero}</button>` : ''}
+      ${d.ultima_pagada_numero ? `<button class="btn-link" data-deshacer="${d.id}"
+          data-texto="${esc(d.entidad)} cuota ${d.ultima_pagada_numero}">Deshacer pago de la cuota ${d.ultima_pagada_numero}</button>` : ''}
     </li>`).join('');
+
+  // Pagar cuota: confirma, y pide una segunda confirmación si todavía no es el mes del vencimiento
   $('lista-deudas').querySelectorAll('button[data-cuota]').forEach((b) => {
     b.onclick = async () => {
       if (!confirm('¿Marcar como pagada ' + b.dataset.texto + '?\nSe anota como gasto de hoy.')) return;
+      const [y, m] = b.dataset.vence.split('-');
+      const venceEnOtroMes = (+y * 12 + +m) > (hoy.getFullYear() * 12 + hoy.getMonth() + 1);
+      if (venceEnOtroMes && !confirm('⚠️ Esta cuota vence el ' + fechaCorta(b.dataset.vence) +
+          ', todavía no es el mes.\n¿Seguro que ya la pagaste?')) return;
+      b.disabled = true;   // evita tocar dos veces
       const { error: e } = await sb.rpc('pagar_cuota', { p_cuota_id: Number(b.dataset.cuota) });
-      if (e) { aviso('No se pudo: ' + e.message); return; }
+      if (e) { b.disabled = false; aviso('No se pudo: ' + e.message); return; }
       aviso('Cuota pagada ✅');
+      cargarDeudas(); cargarMes();
+    };
+  });
+
+  // Deshacer: vuelve a "no pagada" la última cuota pagada y borra su gasto
+  $('lista-deudas').querySelectorAll('button[data-deshacer]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm('¿Deshacer el pago de ' + b.dataset.texto + '?\nVuelve a quedar pendiente y se borra su gasto.')) return;
+      b.disabled = true;
+      const { error: e } = await sb.rpc('deshacer_pago_cuota', { p_deuda_id: Number(b.dataset.deshacer) });
+      if (e) { b.disabled = false; aviso('No se pudo: ' + e.message); return; }
+      aviso('Pago deshecho ↩️');
       cargarDeudas(); cargarMes();
     };
   });
